@@ -1,0 +1,75 @@
+plugins {
+  id 'org.springframework.boot'
+  id 'jacoco'
+}
+
+configurations {
+  jacocoRuntimeAgent
+}
+
+dependencies {
+  implementation project(':shared-kernel')
+  implementation project(':catalog-service')
+  implementation project(':ordering-service')
+
+  implementation 'org.springframework.boot:spring-boot-starter'
+  implementation 'org.springframework.boot:spring-boot-starter-actuator'
+  implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+  implementation 'org.springframework.boot:spring-boot-starter-graphql'
+  implementation 'org.springframework.boot:spring-boot-starter-security'
+  implementation 'org.flywaydb:flyway-core'
+  runtimeOnly 'org.flywaydb:flyway-database-postgresql'
+  runtimeOnly 'org.postgresql:postgresql'
+
+  jacocoRuntimeAgent "org.jacoco:org.jacoco.agent:${rootProject.ext.jacocoVersion}:runtime"
+
+  testImplementation 'org.springframework.boot:spring-boot-starter-test'
+  testImplementation 'org.springframework.graphql:spring-graphql-test'
+  testRuntimeOnly 'com.h2database:h2'
+}
+
+bootJar {
+  archiveFileName = 'backend-app.jar'
+}
+
+tasks.named('jar') {
+  enabled = false
+}
+
+tasks.register('copyJacocoAgent', Copy) {
+  dependsOn configurations.jacocoRuntimeAgent
+  from {
+    configurations.jacocoRuntimeAgent.singleFile
+  }
+  into layout.buildDirectory.dir('jacoco-agent')
+  rename { 'jacocoagent.jar' }
+}
+
+tasks.named('assemble') {
+  dependsOn tasks.named('copyJacocoAgent')
+}
+
+tasks.named('processResources') {
+  from(project(':catalog-service').file('src/main/resources')) {
+    include 'graphql/**'
+  }
+  from(project(':ordering-service').file('src/main/resources')) {
+    include 'graphql/**'
+  }
+}
+
+jacoco {
+  toolVersion = rootProject.ext.jacocoVersion
+}
+
+tasks.named('test') {
+  finalizedBy tasks.named('jacocoTestReport')
+}
+
+tasks.named('jacocoTestReport') {
+  dependsOn tasks.named('test')
+  reports {
+    xml.required = true
+    html.required = true
+  }
+}

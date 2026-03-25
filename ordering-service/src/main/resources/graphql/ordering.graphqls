@@ -1,0 +1,70 @@
+type Customer {
+  id: ID!
+  email: String!
+  fullName: String!
+  tier: CustomerTier!
+  createdAt: String!
+  updatedAt: String!
+}
+
+type OrderLine {
+  productSku: String!
+  productName: String!
+  quantity: Int!
+  unitPrice: Float!
+  lineTotal: Float!
+}
+
+type Order {
+  id: ID!
+  orderNumber: String!
+  customer: Customer!
+  status: OrderStatus!
+  totalAmount: Float!
+  notes: String
+  placedAt: String!
+  items: [OrderLine!]!
+}
+
+input CreateCustomerInput {
+  email: String!
+  fullName: String!
+  tier: CustomerTier!
+}
+
+input CreateOrderLineInput {
+  sku: String!
+  quantity: Int!
+}
+
+input CreateOrderInput {
+  customerEmail: String!
+  notes: String
+  items: [CreateOrderLineInput!]!
+}
+
+extend type Query {
+  customers(tier: CustomerTier, query: String): [Customer!]!
+  customerByEmail(email: String!): Customer!
+  orders(status: OrderStatus, customerEmail: String): [Order!]!
+  orderByNumber(orderNumber: String!): Order!
+}
+
+extend type Mutation {
+  createCustomer(input: CreateCustomerInput!): Customer!
+  updateCustomerTier(email: String!, tier: CustomerTier!): Customer!
+  placeOrder(input: CreateOrderInput!): Order!
+  cancelOrder(orderNumber: String!, reason: String): Order!
+}
+
+enum CustomerTier {
+  STANDARD
+  GOLD
+  ENTERPRISE
+}
+
+enum OrderStatus {
+  CREATED
+  CONFIRMED
+  CANCELLED
+}

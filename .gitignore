@@ -1,0 +1,7 @@
+.gradle/
+**/build/
+.coverage/
+.DS_Store
+*.iml
+out/
+.gradle-home/

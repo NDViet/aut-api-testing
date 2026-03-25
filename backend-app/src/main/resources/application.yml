@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: api-testing-demo
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/apitesting}
+    username: ${SPRING_DATASOURCE_USERNAME:apitesting}
+    password: ${SPRING_DATASOURCE_PASSWORD:apitesting}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  graphql:
+    schema:
+      locations: classpath:graphql/**/
+    graphiql:
+      enabled: true
+    path: /graphql
+
+app:
+  security:
+    bearer-token: ${APP_BEARER_TOKEN:local-api-token}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

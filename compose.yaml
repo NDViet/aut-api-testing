@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: api-testing-postgres
+    environment:
+      POSTGRES_DB: apitesting
+      POSTGRES_USER: apitesting
+      POSTGRES_PASSWORD: apitesting
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U apitesting -d apitesting"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend-app:
+    build:
+      context: .
+      dockerfile: backend-app/Dockerfile
+    container_name: api-testing-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/apitesting
+      SPRING_DATASOURCE_USERNAME: apitesting
+      SPRING_DATASOURCE_PASSWORD: apitesting
+      APP_BEARER_TOKEN: local-api-token
+      JACOCO_AGENT_OPTIONS: destfile=/coverage/jacoco.exec,append=true,output=file
+    ports:
+      - "8180:8080"
+      - "6300:6300"
+    volumes:
+      - ./.coverage:/coverage
+
+volumes:
+  postgres-data:

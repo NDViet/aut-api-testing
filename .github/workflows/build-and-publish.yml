@@ -1,0 +1,129 @@
+name: build-and-publish
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  selective-tests:
+    runs-on: ubuntu-latest
+    outputs:
+      impacted_tasks: ${{ steps.impact.outputs.tasks }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Determine impacted test tasks
+        id: impact
+        shell: bash
+        run: |
+          chmod +x scripts/resolve-impacted-tasks.sh
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            tasks="$(scripts/resolve-impacted-tasks.sh origin/${{ github.base_ref }} HEAD)"
+          else
+            tasks="$(scripts/resolve-impacted-tasks.sh HEAD~1 HEAD)"
+          fi
+          echo "tasks=${tasks}" >> "$GITHUB_OUTPUT"
+
+      - name: Run impacted tests
+        run: ./gradlew --no-daemon ${{ steps.impact.outputs.tasks }}
+
+  smoke-tests:
+    needs: selective-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Build runtime artifacts
+        run: ./gradlew --no-daemon :backend-app:bootJar :backend-app:copyJacocoAgent :api-smoke-tests:testClasses
+
+      - name: Start stack
+        run: docker compose up --build -d
+
+      - name: Wait for backend health
+        shell: bash
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent http://localhost:8080/actuator/health >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose logs backend-app
+          exit 1
+
+      - name: Run smoke tests
+        run: ./gradlew --no-daemon :api-smoke-tests:test -PbaseUrl=http://localhost:8080
+
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
+
+  publish-image:
+    if: github.event_name != 'pull_request'
+    needs:
+      - selective-tests
+      - smoke-tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Build runtime artifacts
+        run: ./gradlew --no-daemon :backend-app:bootJar :backend-app:copyJacocoAgent
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Normalize image owner
+        id: owner
+        shell: bash
+        run: echo "value=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ steps.owner.outputs.value }}/aut-api-testing
+          tags: |
+            type=sha
+            type=ref,event=branch
+            type=ref,event=tag
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend-app/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

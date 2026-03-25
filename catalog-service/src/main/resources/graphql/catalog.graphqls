@@ -1,0 +1,40 @@
+type Product {
+  id: ID!
+  sku: String!
+  name: String!
+  description: String!
+  price: Float!
+  inventoryCount: Int!
+  active: Boolean!
+  createdAt: String!
+  updatedAt: String!
+}
+
+input CreateProductInput {
+  sku: String!
+  name: String!
+  description: String!
+  price: Float!
+  inventoryCount: Int!
+  active: Boolean!
+}
+
+input UpdateProductInput {
+  name: String!
+  description: String!
+  price: Float!
+  active: Boolean!
+}
+
+extend type Query {
+  products(activeOnly: Boolean, query: String): [Product!]!
+  productBySku(sku: String!): Product!
+  lowStockProducts(threshold: Int!, query: String): [Product!]!
+}
+
+extend type Mutation {
+  createProduct(input: CreateProductInput!): Product!
+  updateProduct(sku: String!, input: UpdateProductInput!): Product!
+  adjustInventory(sku: String!, delta: Int!): Product!
+  setProductActivation(sku: String!, active: Boolean!): Product!
+}

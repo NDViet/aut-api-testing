@@ -1,0 +1,11 @@
+.git
+.github
+.gradle
+**/build
+!backend-app/build/
+!backend-app/build/libs/
+!backend-app/build/libs/backend-app.jar
+!backend-app/build/jacoco-agent/
+!backend-app/build/jacoco-agent/jacocoagent.jar
+.coverage
+common-tmp
