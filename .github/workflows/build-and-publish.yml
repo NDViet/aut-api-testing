@@ -63,7 +63,7 @@ jobs:
         shell: bash
         run: |
           for attempt in {1..30}; do
-            if curl --fail --silent http://localhost:8080/actuator/health >/dev/null; then
+            if curl --fail --silent http://localhost:8180/actuator/health >/dev/null; then
               exit 0
             fi
             sleep 5
@@ -72,7 +72,7 @@ jobs:
           exit 1
 
       - name: Run smoke tests
-        run: ./gradlew --no-daemon :api-smoke-tests:test -PbaseUrl=http://localhost:8080
+        run: ./gradlew --no-daemon :api-smoke-tests:test -PbaseUrl=http://localhost:8180
 
       - name: Stop stack
         if: always()
