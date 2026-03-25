@@ -4,9 +4,20 @@ set -euo pipefail
 
 base_ref="${1:-HEAD~1}"
 head_ref="${2:-HEAD}"
+all_tasks=":shared-kernel:test :catalog-service:test :ordering-service:test :backend-app:test :api-smoke-tests:test"
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  echo ":shared-kernel:test :catalog-service:test :ordering-service:test :backend-app:test :api-smoke-tests:test"
+  echo "${all_tasks}"
+  exit 0
+fi
+
+if ! git rev-parse --verify "${head_ref}^{commit}" >/dev/null 2>&1; then
+  echo "${all_tasks}"
+  exit 0
+fi
+
+if ! git rev-parse --verify "${base_ref}^{commit}" >/dev/null 2>&1; then
+  echo "${all_tasks}"
   exit 0
 fi
 
